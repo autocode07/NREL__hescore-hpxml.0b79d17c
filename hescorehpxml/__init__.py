@@ -1726,26 +1726,8 @@ class HPXMLtoHEScoreTranslator(object):
 
         # Connect the heating and cooling systems to their associated distribution systems
         def _get_duct_mapping(element_list):
-            return_dict = {}
-            for system_id, el in list(element_list.items()):
-                distribution_system_id = self.xpath(el, 'h:DistributionSystem/@idref')
-                if distribution_system_id is None:
-                    continue
-                if isinstance(distribution_system_id, list):
-                    raise TranslationError(
-                        'Each HVAC plant is only allowed to specify one duct system. %s references more than one.' %
-                        system_id)
-                if distribution_system_id in return_dict:
-                    raise TranslationError(
-                        'Each duct system is only allowed to serve one heating and one cooling system. ' +
-                        '%s serves more than one.' %
-                        distribution_system_id)
-                if distribution_system_id not in hpxml_distribution_systems:
-                    raise TranslationError(
-                        'HVAC plant %s specifies an HPXML distribution system of %s, which does not exist.' %
-                        (system_id, distribution_system_id))
-                return_dict[distribution_system_id] = system_id
-            return return_dict
+            """TODO: Implement this function"""
+            pass
 
         dist_heating_map = _get_duct_mapping(hpxml_heating_systems)
         dist_cooling_map = _get_duct_mapping(hpxml_cooling_systems)
