@@ -156,92 +156,66 @@ class HPXMLtoHEScoreTranslator(object):
             return res
 
     def _get_wall_assembly_code(self, hpxmlwall):
+        """TODO: Implement this function"""
         xpath = self.xpath
-        ns = self.ns
-        wallid = xpath(hpxmlwall, 'h:SystemIdentifier/@id', raise_err=True)
-
-        # siding
-        sidingmap = {'wood siding': 'wo',
-                     'stucco': 'st',
-                     'synthetic stucco': 'st',
-                     'vinyl siding': 'vi',
-                     'aluminum siding': 'al',
-                     'brick veneer': 'br',
-                     'asbestos siding': 'wo',
-                     'fiber cement siding': 'wo',
-                     'composite shingle siding': 'wo',
-                     'masonite siding': 'wo',
-                     'other': None}
-
-        def _round_to_nearest(*args):
-            try:
-                return round_to_nearest(*args, tails_tolerance=3)
-            except RoundOutOfBounds:
-                raise TranslationError('Wall R-value outside HEScore bounds, wall id: %s' % wallid)
-
-        # construction type
-        wall_type = xpath(hpxmlwall, 'name(h:WallType/*)', raise_err=True)
-        for layer in xpath(hpxmlwall, 'h:Insulation/h:Layer', aslist=True):
-            if xpath(layer, 'h:NominalRValue') is None:
-                raise TranslationError('Every wall insulation layer needs a NominalRValue, (wallid = "%s")' % wallid)
-        if wall_type == 'WoodStud':
-            wall_rvalue = xpath(hpxmlwall, 'sum(h:Insulation/h:Layer/h:NominalRValue)', raise_err=True)
-            has_rigid_ins = xpath(
-                hpxmlwall,
-                'boolean(h:Insulation/h:Layer[h:NominalRValue > 0][h:InstallationType="continuous"][boolean(h:InsulationMaterial/h:Rigid)])'  # noqa: E501
-            )
-            if tobool(xpath(hpxmlwall, 'h:WallType/h:WoodStud/h:ExpandedPolystyreneSheathing/text()')) or has_rigid_ins:
-                wallconstype = 'ps'
-                # account for the rigid foam sheathing in the construction code
-                wall_rvalue -= 5
-                rvalue = _round_to_nearest(wall_rvalue, (0, 3, 7, 11, 13, 15, 19, 21))
-            elif tobool(xpath(hpxmlwall, 'h:WallType/h:WoodStud/h:OptimumValueEngineering/text()')):
-                wallconstype = 'ov'
-                rvalue = _round_to_nearest(wall_rvalue, (19, 21, 27, 33, 38))
-            else:
-                wallconstype = 'wf'
-                rvalue = _round_to_nearest(wall_rvalue, (0, 3, 7, 11, 13, 15, 19, 21))
-            hpxmlsiding = xpath(hpxmlwall, 'h:Siding/text()')
-            try:
-                sidingtype = sidingmap[hpxmlsiding]
-            except KeyError:
-                raise TranslationError('Wall %s: Exterior finish information is missing' % wallid)
-            else:
-                if sidingtype is None:
-                    raise TranslationError(
-                        'Wall %s: There is no HEScore wall siding equivalent for the HPXML option: %s' %
-                        (wallid, hpxmlsiding))
-        elif wall_type == 'StructuralBrick':
-            wallconstype = 'br'
-            sidingtype = 'nn'
-            rvalue = 0
-            for lyr in hpxmlwall.xpath('h:Insulation/h:Layer', namespaces=ns):
-                rvalue += float(xpath(lyr, 'h:NominalRValue/text()', raise_err=True))
-            rvalue = _round_to_nearest(rvalue, (0, 5, 10))
-        elif wall_type in ('ConcreteMasonryUnit', 'Stone'):
-            wallconstype = 'cb'
-            rvalue = 0
-            for lyr in hpxmlwall.xpath('h:Insulation/h:Layer', namespaces=ns):
-                rvalue += float(xpath(lyr, 'h:NominalRValue/text()'))
-            rvalue = _round_to_nearest(rvalue, (0, 3, 6))
-            hpxmlsiding = xpath(hpxmlwall, 'h:Siding/text()')
-            if hpxmlsiding is None:
-                sidingtype = 'nn'
-            else:
-                sidingtype = sidingmap[hpxmlsiding]
-                if sidingtype not in ('st', 'br'):
-                    raise TranslationError(
-                        'Wall {}: is a CMU and needs a siding of stucco, brick, or none to translate to HEScore. '
-                        'It has a siding type of {}'.format(wallid, hpxmlsiding)
-                    )
-        elif wall_type == 'StrawBale':
-            wallconstype = 'sb'
-            rvalue = 0
-            sidingtype = 'st'
+    
+        # Get wall construction type
+        wall_type = xpath(hpxmlwall, 'h:WallType/h:WoodStud')
+        if wall_type is not None:
+            construction_type = 'wf'  # wood frame
         else:
-            raise TranslationError('Wall type %s not supported, wall id: %s' % (wall_type, wallid))
-
-        return 'ew%s%02d%s' % (wallconstype, rvalue, sidingtype)
+            wall_type = xpath(hpxmlwall, 'h:WallType/h:StructuralBrick')
+            if wall_type is not None:
+                construction_type = 'sb'  # structural brick
+            else:
+                wall_type = xpath(hpxmlwall, 'h:WallType/h:ConcreteMasonryUnit')
+                if wall_type is not None:
+                    construction_type = 'cb'  # concrete block
+                else:
+                    wall_type = xpath(hpxmlwall, 'h:WallType/h:Brick')
+                    if wall_type is not None:
+                        construction_type = 'br'  # brick
+                    else:
+                        wall_type = xpath(hpxmlwall, 'h:WallType/h:AdvancedWall')
+                        if wall_type is not None:
+                            construction_type = 'ov'  # optimum value
+                        else:
+                            # Default to wood frame if unknown
+                            construction_type = 'wf'
+    
+        # Calculate total R-value from insulation layers
+        total_rvalue = xpath(hpxmlwall, 'sum(h:Insulation/h:Layer/h:NominalRValue)')
+        if total_rvalue is None:
+            total_rvalue = 0
+    
+        # Round to nearest integer
+        rvalue = int(round(total_rvalue))
+    
+        # Get exterior finish
+        siding = xpath(hpxmlwall, 'h:Siding/text()')
+        if siding == 'wood siding':
+            exterior_finish = 'wo'
+        elif siding == 'stucco':
+            exterior_finish = 'st'
+        elif siding == 'vinyl siding':
+            exterior_finish = 'vi'
+        elif siding == 'aluminum siding':
+            exterior_finish = 'al'
+        elif siding == 'brick veneer':
+            exterior_finish = 'br'
+        elif siding == 'fiber cement siding':
+            exterior_finish = 'wo'  # treat as wood
+        else:
+            # Default exterior finish
+            if construction_type == 'br':
+                exterior_finish = 'nn'
+            else:
+                exterior_finish = 'wo'  # default to wood
+    
+        # Format assembly code
+        assembly_code = 'ew%s%02d%s' % (construction_type, rvalue, exterior_finish)
+    
+        return assembly_code
 
     def _get_window_code(self, window):
         xpath = self.xpath
