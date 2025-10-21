@@ -82,8 +82,8 @@ class ElementNotFoundError(TranslationError):
 
 class InputOutOfBounds(HPXMLtoHEScoreError):
     def __init__(self, inpname, value):
-        self.inpname = inpname
-        self.value = value
+        """TODO: Implement this function"""
+        pass
 
     @property
     def message(self):
