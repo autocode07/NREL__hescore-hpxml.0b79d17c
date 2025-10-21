@@ -324,78 +324,8 @@ class HPXMLtoHEScoreTranslator(object):
                           'ground-to-air': 'gchp'}
 
     def _get_heating_system_type(self, htgsys):
-        xpath = self.xpath
-        ns = self.ns
-
-        sys_heating = OrderedDict()
-        if htgsys.tag.endswith('HeatPump'):
-            sys_heating['fuel_primary'] = 'electric'
-            heat_pump_type = xpath(htgsys, 'h:HeatPumpType/text()')
-            if heat_pump_type is None:
-                sys_heating['type'] = 'heat_pump'
-            else:
-                sys_heating['type'] = self.heat_pump_type_map[heat_pump_type]
-        else:
-            assert htgsys.tag.endswith('HeatingSystem')
-            sys_heating['fuel_primary'] = self.fuel_type_mapping[
-                xpath(htgsys, 'h:HeatingSystemFuel/text()', raise_err=True)
-            ]
-            hpxml_heating_type = xpath(htgsys, 'name(h:HeatingSystemType/*)', raise_err=True)
-            try:
-                sys_heating['type'] = {'Furnace': 'central_furnace',
-                                       'WallFurnace': 'wall_furnace',
-                                       'FloorFurnace': 'wall_furnace',
-                                       'Boiler': 'boiler',
-                                       'ElectricResistance': 'baseboard',
-                                       'Stove': 'wood_stove'}[hpxml_heating_type]
-            except KeyError:
-                raise TranslationError('HEScore does not support the HPXML HeatingSystemType %s' % hpxml_heating_type)
-
-        allowed_fuel_types = {'heat_pump': ('electric',),
-                              'mini_split': ('electric',),
-                              'central_furnace': ('natural_gas', 'lpg', 'fuel_oil', 'electric'),
-                              'wall_furnace': ('natural_gas', 'lpg'),
-                              'baseboard': ('electric',),
-                              'boiler': ('natural_gas', 'lpg', 'fuel_oil'),
-                              'gchp': ('electric',),
-                              'none': tuple(),
-                              'wood_stove': ('cord_wood', 'pellet_wood')}
-
-        if sys_heating['fuel_primary'] not in allowed_fuel_types[sys_heating['type']]:
-            raise TranslationError('Heating system %(type)s cannot be used with fuel %(fuel_primary)s' % sys_heating)
-
-        if not ((sys_heating['type'] in ('central_furnace', 'baseboard')
-                 and sys_heating['fuel_primary'] == 'electric') or sys_heating['type'] == 'wood_stove'):
-            eff_units = {'heat_pump': 'HSPF',
-                         'mini_split': 'HSPF',
-                         'central_furnace': 'AFUE',
-                         'wall_furnace': 'AFUE',
-                         'boiler': 'AFUE',
-                         'gchp': 'COP'}[sys_heating['type']]
-            eff_els = htgsys.xpath(
-                '(h:AnnualHeatingEfficiency|h:AnnualHeatEfficiency)[h:Units=$effunits]/h:Value/text()',
-                namespaces=ns,
-                effunits=eff_units
-            )
-            if len(eff_els) == 0:
-                # Use the year instead
-                sys_heating['efficiency_method'] = 'shipment_weighted'
-                try:
-                    sys_heating['year'] = int(htgsys.xpath('(h:YearInstalled|h:ModelYear)/text()', namespaces=ns)[0])
-                except IndexError:
-                    raise TranslationError(
-                        'Heating efficiency could not be determined. ' +
-                        '{} must have a heating efficiency with units of {} '.format(sys_heating['type'], eff_units) +
-                        'or YearInstalled or ModelYear.'
-                        )
-            else:
-                # Use the efficiency of the first element found.
-                sys_heating['efficiency_method'] = 'user'
-                sys_heating['efficiency'] = float(eff_els[0])
-        sys_heating['_capacity'] = convert_to_type(float, xpath(htgsys, 'h:HeatingCapacity/text()'))
-        sys_heating['_fracload'] = convert_to_type(float, xpath(htgsys, 'h:FractionHeatLoadServed/text()'))
-        sys_heating['_floorarea'] = convert_to_type(float, xpath(htgsys, 'h:FloorAreaServed/text()'))
-        return sys_heating
+        """TODO: Implement this function"""
+        pass
 
     def _get_cooling_system_type(self, clgsys):
         xpath = self.xpath
